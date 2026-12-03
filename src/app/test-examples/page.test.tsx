@@ -1,7 +1,10 @@
 import { render, screen } from "@/test/test-utils";
 import Page from "./page";
 
-it("App Router: Works with Server Components", () => {
+it("renders the branded test example", () => {
 	render(<Page />);
-	expect(screen.getByRole("heading")).toHaveTextContent("App Router");
+	expect(screen.getByRole("heading")).toHaveTextContent(
+		"ACOUSTIQUE test example",
+	);
+	expect(screen.getByRole("link", { name: /ACOUSTIQUE/i })).toBeVisible();
 });

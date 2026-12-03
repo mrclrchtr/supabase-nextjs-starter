@@ -23,6 +23,7 @@ jobs:
       app_e2e: ${{ steps.filter.outputs.app_e2e }}
       migrations: ${{ steps.filter.outputs.migrations }}
       supabase_local: ${{ steps.filter.outputs.supabase_local }}
+      db_tests: ${{ steps.filter.outputs.db_tests }}
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -45,6 +46,8 @@ jobs:
             supabase_local:
               - 'supabase/config.toml'
               - 'supabase/seed.sql'
+            db_tests:
+              - 'supabase/tests/**'
 
   checks:
     runs-on: ubuntu-latest
@@ -75,7 +78,7 @@ jobs:
     needs:
       - changes
       - checks
-    if: ${{ needs.changes.outputs.app_e2e == 'true' || needs.changes.outputs.migrations == 'true' || needs.changes.outputs.supabase_local == 'true' }}
+    if: ${{ needs.changes.outputs.app_e2e == 'true' || needs.changes.outputs.migrations == 'true' || needs.changes.outputs.supabase_local == 'true' || needs.changes.outputs.db_tests == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
@@ -90,14 +93,48 @@ jobs:
         with:
           version: 2.119.0
 
+      - name: Verify Supabase CLI version
+        run: test "$(supabase --version)" = "2.119.0"
+
       - name: Install Playwright browser dependencies
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Start local Supabase stack
         run: supabase start
 
-      - name: Export local Supabase environment
-        run: supabase status -o env >> "$GITHUB_ENV"
+      - name: Apply migrations to a clean local database
+        run: supabase db reset --yes
+
+      - name: Run SQL database tests
+        run: supabase test db
+
+      - name: Export only public local Supabase settings
+        shell: bash
+        run: |
+          set -euo pipefail
+          status_output="$(supabase status -o env | grep -E '^(API_URL|PUBLISHABLE_KEY|ANON_KEY)=')"
+          read_status_value() {
+            printf '%s\n' "$status_output" |
+              awk -F= -v key="$1" '$1 == key { sub(/^[^=]*=/, ""); gsub(/^"|"$/, ""); print; exit }'
+          }
+          api_url="$(read_status_value API_URL)"
+          publishable_key="$(read_status_value PUBLISHABLE_KEY)"
+          if [[ -z "$publishable_key" ]]; then
+            publishable_key="$(read_status_value ANON_KEY)"
+          fi
+          if [[ -z "$api_url" || -z "$publishable_key" ]]; then
+            echo "Could not read the local Supabase URL and public API key." >&2
+            exit 1
+          fi
+          if [[ ! "$api_url" =~ ^http://(127\.0\.0\.1|localhost)(:[0-9]+)?$ ]]; then
+            echo "Refusing to export a non-local Supabase URL to Playwright." >&2
+            exit 1
+          fi
+          {
+            echo "NEXT_PUBLIC_SUPABASE_URL=$api_url"
+            echo "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY=$publishable_key"
+            echo "CATALOG_E2E_DB=1"
+          } >> "$GITHUB_ENV"
 
       - name: Run Playwright smoke tests
         run: pnpm test:e2e:ci

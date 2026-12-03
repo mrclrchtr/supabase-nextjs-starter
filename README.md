@@ -1,8 +1,4 @@
-<p align="center">
-  <img src="./assets/demo.png" alt="Supabase Next.js Starter preview" />
-</p>
-
-<h1 align="center">⚡ Supabase Next.js Starter Kit ⚡</h1>
+<h1 align="center">ACOUSTIQUE product foundation</h1>
 
 <p align="center">
   <a href="https://github.com/mrclrchtr/supabase-nextjs-starter/blob/main/LICENSE">
@@ -18,11 +14,11 @@
 </p>
 
 <p align="center">
-  A production-leaning starter for building apps with Next.js 16 and Supabase.
+  A considered storefront foundation for ACOUSTIQUE, built with Next.js 16 and Supabase.
 </p>
 
 <p align="center">
-  It includes SSR-friendly Supabase auth, protected routes, Tailwind 4, shadcn-style UI primitives, TanStack Query, Vitest, Biome, pinned local tooling with mise, and CI coverage for app checks, local Supabase integration, and tracked migrations.
+  The storefront includes responsive browse, search, comparison, assistant, informational, and legal-draft routes. Catalog data, merchant relationships, affiliate links, and AI services are not configured. Existing auth and protected Supabase examples remain available.
 </p>
 
 <div align="center">
@@ -36,6 +32,39 @@
 </div>
 
 <br />
+
+## Product status
+
+The public storefront is intentionally empty until verified product and category data is supplied. Search, category, and comparison routes do not fabricate products, prices, reviews, ratings, or merchants. The assistant is not connected to an AI provider. A business name (`Acoustique Ceation`) and contact email (`acoustiquereations@gmail.com`) were supplied, but their spelling and legal identity need verification. Jurisdiction and other legal details remain unknown, and the legal pages are review drafts rather than final policies. Affiliate disclosure is shown throughout the storefront; there are no configured merchant records, affiliate accounts, or links.
+
+The implementation keeps the repository's existing Supabase authentication, protected example, tests, and CI. The catalog schema and protected administration foundations are implemented, but no products, merchants, affiliate approvals, or links are seeded. The sections below document the underlying starter infrastructure.
+
+## Product catalog and administration
+
+The catalog uses the existing Supabase/Postgres project; no second database or service-role key is introduced. Its migration creates product, brand, category, source, specification, image, merchant-market, offer, price-history, comparison, and affiliate tables. Public search/detail routes only expose sufficiently fresh verified records. Empty catalog states are expected until administrators add and review real sources.
+
+Apply migrations using the repository's normal local workflow:
+
+```bash
+supabase start
+supabase db reset --local
+```
+
+The administration page at `/admin` requires an authenticated user who is explicitly present in `public.catalog_admins`. To grant the first administrator, use the Supabase SQL editor or another trusted database-owner connection after that user has signed up; replace the placeholder with the user's auth UUID:
+
+```sql
+insert into public.catalog_admins (user_id)
+values ('<AUTH_USER_UUID>'::uuid)
+on conflict (user_id) do nothing;
+```
+
+Do not grant catalog-admin membership to the public signup role, and do not put database-owner or service-role credentials in application code. The admin interface uses the user's normal Supabase session and database row-level security.
+
+Affiliate networks listed in administration are configuration options, not partnership claims. Link activation requires manually recorded account approval, a documented active tracking host, and a current verified offer. Clicks are recorded through `/go/<public-id>` without storing IP addresses; malformed identifiers, repeated campaign parameters, oversized campaign values, and ineligible links are rejected. Database-level burst protection rejects duplicate clicks within two seconds, limits each link to 30 clicks per minute and the complete catalogue to 300 clicks per minute, and returns HTTP 429 with `Retry-After: 60`. These limits use only link and timestamp data and do not provide perfect bot detection. An optional edge/WAF limiter can add extra protection for high-volume deployments. Link status checks are administrator-recorded/manual—there is no automatic URL checker or conversion integration. No network credentials, commissions, product feeds, or AI provider are configured. Enable an integration only after confirming current network eligibility and using authorized APIs or official feeds.
+
+Products, offers, and product-source records cannot be directly mutated through application-role table grants. Catalog administrators use guarded database functions for those writes; specification verification fields are not directly writable, and changes to product specifications, images, categories, brands, or core product fields invalidate the affected product, offers, and affiliate links atomically. Price history is written by the guarded price-update function. SQL regression tests live under `supabase/tests/database/` and run against the disposable local Supabase database.
+
+The CI integration job starts local Supabase, resets it to the tracked migrations, runs `supabase test db`, exports only the local API URL and public key for the app, and runs Playwright. It does not use a production database. The separate `deploy_db` job remains limited to pushes to `main`; this change adds no deployment step.
 
 ## Features
 
@@ -121,7 +150,7 @@ Preferred setup:
 - pnpm
 - Supabase CLI
 
-If you do not use mise, install compatible versions of Node.js, pnpm, and the Supabase CLI manually. Local setup uses `supabase start`, `supabase db reset --local`, and `supabase status -o env`. CI currently pins Supabase CLI `2.75.0` for consistency.
+If you do not use mise, install compatible versions of Node.js, pnpm, and the Supabase CLI manually. Local database verification uses `supabase start`, `supabase db reset --yes`, and `supabase test db`. CI currently pins Supabase CLI `2.119.0`.
 
 ## Environment variables and auth redirects
 
@@ -185,7 +214,7 @@ Use cleanup in layers so you can replace the starter without guessing what is sa
 
 If you only want to remove the landing-page tutorial and keep the built-in auth/protected examples:
 
-- replace `src/app/page.tsx` with your real homepage
+- replace `src/app/(storefront)/page.tsx` with your real homepage
 - delete `src/app/_components/tutorial/` if you do not want the onboarding UI, hero, or landing-page starter branding
 - keep `src/lib/env.ts` if you still want the homepage to tolerate missing Supabase env vars during setup
 - update `e2e/smoke.spec.ts` if you want the homepage test to assert different boot behavior
@@ -203,7 +232,7 @@ If you also do not want the example auth/protected flows:
 
 Start here when deciding what to keep:
 
-- `src/app/page.tsx` is the landing-page composition point for starter content
+- `src/app/(storefront)/page.tsx` is the public landing-page composition point
 - `src/app/_components/tutorial/` contains the landing-page onboarding UI
 - `(auth)` and `(protected)` are optional example flows, not required app structure
 - `src/lib/env.ts`, `src/lib/supabase/*`, `proxy.ts`, and shared providers/components are core infrastructure you can keep even after replacing the starter content
@@ -251,7 +280,7 @@ GitHub Actions runs the following jobs on pushes and pull requests to `main`:
 
 - `changes` — classifies file changes to decide whether local Supabase and Playwright need to run
 - `checks` — runs `pnpm biome:ci`, `pnpm typecheck`, `pnpm knip`, `pnpm test:ci`, and `pnpm build`
-- `integration` — conditionally starts the local Supabase stack and runs `pnpm test:e2e:ci`
+- `integration` — conditionally starts local Supabase, resets and tests the database, exports only public local app settings, and runs `pnpm test:e2e:ci`
 - `deploy_db` — on pushes to `main`, conditionally links to Supabase and runs `supabase db push` when tracked migrations change
 
 The CI workflow uses:
@@ -259,7 +288,8 @@ The CI workflow uses:
 - `mise` to install the pinned toolchain
 - explicit pnpm store caching via the shared setup action
 - `pnpm install --frozen-lockfile` for reproducible installs
-- `supabase start` and `supabase status -o env` for local integration coverage
+- `supabase start`, `supabase db reset --yes`, and `supabase test db` for isolated database integration coverage
+- only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY` are exported to the app test process
 
 Relevant workflow:
 
@@ -310,9 +340,11 @@ src/
 supabase/
   config.toml   Local Supabase stack configuration
   migrations/   Tracked database schema changes
+  tests/        pgTAP database integration tests
   seed.sql      Local seed data
 e2e/
-  smoke.spec.ts Playwright smoke test
+  smoke.spec.ts                    Playwright storefront smoke tests
+  catalog.integration.spec.ts      Local catalog and affiliate route integration tests
 ```
 
 This starter uses these boundaries to stay scalable as the app grows:

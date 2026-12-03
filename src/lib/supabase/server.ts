@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { environment } from "@/lib/env";
+import type { Database } from "@/lib/supabase/database.types";
 
 /**
  * Especially important if using Fluid compute: Don't put this client in a
@@ -10,7 +11,7 @@ import { environment } from "@/lib/env";
 export async function createClient() {
 	const cookieStore = await cookies();
 
-	return createServerClient(
+	return createServerClient<Database>(
 		environment.NEXT_PUBLIC_SUPABASE_URL,
 		environment.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_DEFAULT_KEY,
 		{

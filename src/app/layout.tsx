@@ -1,7 +1,7 @@
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { Analytics } from "@vercel/analytics/react";
 import type { Metadata } from "next";
-import { Geist_Mono, Inter } from "next/font/google";
+import { Manrope, Source_Serif_4 } from "next/font/google";
 import "./globals.css";
 import NextTopLoader from "nextjs-toploader";
 import ReactQueryProvider from "@/providers/react-query-provider";
@@ -14,15 +14,22 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
 	metadataBase: new URL(defaultUrl),
-	title: "Next.js and Supabase Starter Kit",
-	description: "The fastest way to build apps with Next.js and Supabase",
+	title: {
+		default: "ACOUSTIQUE — A storefront that ships, scales, and sells.",
+		template: "%s | ACOUSTIQUE",
+	},
+	description:
+		"Thoughtful discovery, built with clarity. The ACOUSTIQUE storefront is taking shape.",
 };
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
-
-const fontMono = Geist_Mono({
+const manrope = Manrope({
 	subsets: ["latin"],
-	variable: "--font-mono",
+	variable: "--font-sans",
+});
+
+const sourceSerif = Source_Serif_4({
+	subsets: ["latin"],
+	variable: "--font-editorial",
 });
 
 type RootLayoutProps = {
@@ -35,14 +42,13 @@ export default function RootLayout({ children }: RootLayoutProps) {
 			lang="en"
 			suppressHydrationWarning
 			className={cn(
-				"antialiased",
-				fontMono.variable,
-				"font-sans",
-				inter.variable,
+				"antialiased font-sans",
+				manrope.variable,
+				sourceSerif.variable,
 			)}
 		>
 			<body>
-				<NextTopLoader showSpinner={false} height={2} color="#2acf80" />
+				<NextTopLoader showSpinner={false} height={2} color="#1E5A4D" />
 				<ThemeProvider>
 					<ReactQueryProvider>
 						{children}
